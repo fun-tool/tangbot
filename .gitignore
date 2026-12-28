@@ -1,0 +1,14 @@
+*
+!/.gitignore
+!/README.md
+!/go.mod
+!/go.sum
+!/*.go
+!/contracts/
+!/contracts/*.sol
+!/contracts/*.mjs
+!/public/
+!/public/*.html
+!/public/*.css
+!/public/*.js
+!/public/robots.txt

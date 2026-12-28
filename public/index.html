@@ -1,0 +1,249 @@
+<!doctype html>
+<html lang="zh-Hans">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <title>凌烟阁决 · TangBot</title>
+    <link rel="icon" href="data:," />
+    <link rel="stylesheet" href="app.css" />
+    <script src="forecast.js" defer></script>
+    <script src="sects.js" defer></script>
+    <script src="app.js" defer></script>
+  </head>
+  <body>
+    <header>
+      <div class="brand">
+        <svg width="35" height="35" viewBox="0 0 36 36" aria-hidden="true">
+          <rect width="36" height="36" rx="7" fill="#c54d38" />
+          <g fill="none" stroke="#fff5dc" stroke-width="1.7" stroke-linejoin="round" stroke-linecap="round">
+            <path
+              d="M5 13q8 0 13-7 5 7 13 7M9 13h18M12 14v4m12-4v4M5 21q8 0 13-5 5 5 13 5M9 21h18M11 22v6m5-6v6m4-6v6m5-6v6M7 29h22"
+            />
+          </g>
+        </svg>
+        <h1>凌烟阁决</h1>
+        <span>TangBot</span>
+      </div>
+      <nav>
+        <button data-tab="play" class="active">对局总览</button><button data-tab="claims">领取记录</button
+        ><button data-tab="logs" id="logTab">运行日志</button>
+      </nav>
+      <div class="connection"><b id="mode">连接中</b><span id="block"></span></div>
+      <button id="lock" data-icon="lock">未解锁</button
+      ><button id="settings" data-icon="settings">设置</button>
+    </header>
+    <main>
+      <section class="metrics">
+        <div>
+          <span>今日对局</span><strong id="played">—</strong
+          ><progress id="progress" value="0" max="1"></progress>
+        </div>
+        <div>
+          <span>当前席位 <small id="game"></small></span><strong id="waiting">—</strong>
+          <div class="seats" id="seats"></div>
+        </div>
+        <div>
+          <span>总余额 <small>FT</small></span
+          ><strong id="balance">—</strong><small id="balanceSub">钱包与擂台余额</small>
+        </div>
+        <div>
+          <span>可归集 <small>FT</small></span
+          ><strong id="collect" class="jade">—</strong><small id="collectSub">含子号钱包</small>
+        </div>
+        <div>
+          <span>胜旗 / 败旗</span><strong id="flags">—</strong><small id="flagSub">含已释放帅旗</small>
+        </div>
+        <div>
+          <span>主号 Gas <small>DAI</small></span
+          ><strong id="gas">—</strong><small id="gasSub">等待节点</small>
+        </div>
+        <div class="sectMetric">
+          <span>宗门奖 <small>FT</small></span>
+          <strong id="sectTotal" class="jade">—</strong>
+          <small id="sectCount">等待快照</small>
+          <button id="sectClaim" aria-label="查看并领取宗门奖">领取</button>
+        </div>
+      </section>
+      <div id="warning" role="alert" hidden></div>
+      <section id="play">
+        <div class="strip">
+          <label
+            >每号目标<select id="rounds">
+              <option value="0">打满体力</option>
+            </select></label
+          >
+          <label title="按 24 号整组预演。选 72 号时，Gas 超限依次改试 48、24 号。可入场不足 24 号时按实际人数。"
+            >每笔上限<select id="wave">
+              <option value="24" selected>1 组 · 24 号</option>
+              <option value="48">2 组 · 48 号</option>
+              <option value="72">3 组 · 72 号</option>
+              <option value="-1">自定义</option>
+            </select></label
+          >
+          <input
+            type="number"
+            min="1"
+            max="72"
+            id="custom"
+            value="36"
+            hidden
+            aria-label="自定义每笔入场数"
+          />
+          <label title="开局、收尾与换日时自动领取五项奖励，按选定的去向处理 FT"
+            ><input type="checkbox" id="autoClaim" />自动领取</label
+          >
+          <label title="任务持续解锁，次日 08:00 UTC（+8）自动续跑"
+            ><input type="checkbox" id="keepDaily" />跨日</label
+          >
+          <label title="手动和自动领取共用。归集会转入子号的全部 FT，包括原有余额。"
+            >领取后<select id="claimTo">
+              <option value="all">归集到主号</option>
+              <option value="rewards">留在子号</option>
+            </select></label
+          >
+          <div class="spacer"></div>
+          <button id="roster" data-icon="list">名册</button>
+          <button id="budget">FT 测算</button>
+          <button id="scan" data-icon="refresh">刷新可领</button>
+          <button id="claim" data-icon="box">领取奖励</button>
+          <button id="start" class="primary" data-icon="play">开始轮回</button>
+          <button id="stop" class="danger" hidden>停止任务</button>
+        </div>
+        <div id="task" hidden></div>
+        <section class="panel">
+          <div class="toolbar">
+            <h2>账号明细 <small id="count"></small></h2>
+            <div class="filters" id="filters">
+              <button class="chosen" data-filter="all">全部</button><button data-filter="ready">未打满</button
+              ><button data-filter="queue">排队中</button><button data-filter="claim">可领取</button
+              ><button data-filter="setup" title="筛选未委托、未入册、未拜师、名册待核对或读取异常的账号，原因见状态列">待设置</button>
+            </div>
+            <div class="spacer"></div>
+            <span id="selected"></span>
+            <div class="picks" role="group" aria-label="快速选择">
+              <button id="idle" title="替换为当前筛选中已就绪、未排队、有体力且未达目标的账号">选空闲</button>
+              <button id="payable" title="替换为当前筛选中有已知可领取奖励的账号，不含钱包余额">选可领</button>
+              <button id="clear" title="清空所有页的选择">清空</button>
+            </div>
+            <button id="choose">批量选择</button>
+            <label class="search" data-icon="search"
+              ><input
+                type="search"
+                id="query"
+                placeholder="搜索账号、地址或宗门"
+                aria-label="搜索账号、地址或宗门"
+            /></label>
+            <button data-icon="list" id="columns">显示列</button>
+          </div>
+          <div class="grid" id="accounts">
+            <table>
+              <thead id="heads"></thead>
+              <tbody id="rows"></tbody>
+            </table>
+            <div class="empty" id="empty">正在读取账号…</div>
+          </div>
+          <div class="panelFoot"><span id="hint"></span>
+          <div id="rowPager" class="actions" hidden>
+            <button id="rowPrev" aria-label="上一页账号">上一页</button>
+            <span id="rowPage"></span>
+            <button id="rowNext" aria-label="下一页账号">下一页</button>
+          </div>
+          <span id="scanAt"></span></div>
+        </section>
+      </section>
+      <section id="claims" class="panel" hidden>
+        <div class="toolbar">
+          <h2>领取记录 <small id="historyCount"></small></h2>
+          <select id="rewardKind" aria-label="奖励类别">
+            <option value="">全部奖励</option>
+            <option>擂台</option>
+            <option>日赏</option>
+            <option>师承</option>
+            <option>封赏</option>
+            <option>宗门</option></select
+          ><input
+            type="search"
+            id="historyQuery"
+            placeholder="账号、地址或交易哈希"
+            aria-label="查找领取记录"
+          />
+          <div class="spacer"></div>
+          <button id="export" data-icon="download">导出 CSV</button>
+        </div>
+        <div class="grid">
+          <table>
+            <thead>
+              <tr>
+                <th>领取时间 · UTC（+8）</th>
+                <th>账号</th>
+                <th>奖励</th>
+                <th class="num">到账 FT</th>
+                <th>来源日</th>
+                <th>区块</th>
+                <th>交易哈希</th>
+              </tr>
+            </thead>
+            <tbody id="historyRows"></tbody>
+          </table>
+          <div class="empty" id="historyEmpty">暂无本地领取记录</div>
+        </div>
+        <div class="panelFoot">
+          <span><b id="historySize"></b> · 仅保留最近 10,000 条，每号每项到账记一条。“本机”表示收到回执的时间。</span
+          ><button id="prev">上一页</button><span id="page"></span><button id="next">下一页</button>
+        </div>
+      </section>
+      <section id="logs" class="panel" hidden>
+        <div class="toolbar">
+          <h2>运行日志</h2>
+          <span id="logState" role="status" hidden>运行中</span>
+          <small>本次启动最近 300 条 · UTC（+8）</small>
+        </div>
+        <div class="grid" id="logRows"></div>
+      </section>
+      <footer>
+        <span id="sync"></span><span id="reset"></span><button id="rules" data-icon="info">规则与组数</button>
+      </footer>
+    </main>
+    <dialog id="drawer">
+      <div class="dialogHead">
+        <h2 id="title"></h2>
+        <button class="icon" aria-label="关闭" id="close" data-icon="close"></button>
+      </div>
+      <div id="contents"></div>
+    </dialog>
+    <dialog id="confirm" aria-labelledby="confirmTitle">
+      <h2 id="confirmTitle"></h2>
+      <div id="confirmBody">
+        <p id="confirmText"></p>
+        <section id="confirmSects" hidden></section>
+      </div>
+      <div class="actions">
+        <button id="cancel">取消</button><button class="primary" id="accept">确认</button>
+      </div>
+    </dialog>
+    <div id="toast" role="status" hidden></div>
+  </body>
+</html>
+<!--
+MIT License
+
+Copyright (c) 2026 FunBot contributors
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.
+-->
