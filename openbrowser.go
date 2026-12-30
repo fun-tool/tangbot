@@ -4,25 +4,18 @@ import (
 	"crypto/rand"
 	"crypto/subtle"
 	"fmt"
-	"html"
 	"log"
 	"net"
 	"net/http"
-	"net/url"
-	"os"
 	"os/exec"
-	"path/filepath"
 	"runtime"
-	"strings"
 	"sync"
 	"time"
 )
 
-// The browser receives a temporary launch file with a single-use ticket.
 type browserLaunch struct {
 	mu       sync.Mutex
 	host     string
-	path     string
 	ticket   string
 	deadline time.Time
 }
@@ -32,20 +25,12 @@ func newBrowserLaunch(host string) (*browserLaunch, error) {
 	if err != nil || !net.ParseIP(ip).IsLoopback() || !localHost(host) {
 		return nil, fmt.Errorf("只允许本机登录")
 	}
-	dir, err := os.MkdirTemp("", "tangbot-launch-*")
-	if err != nil {
-		return nil, err
-	}
-	if err := protectDirectory(dir, true); err != nil {
-		os.Remove(dir)
-		return nil, err
-	}
-	l := &browserLaunch{host: host, path: filepath.Join(dir, "open.html"), ticket: rand.Text(), deadline: time.Now().Add(time.Minute)}
-	dst := "http://" + host + "/#launch=" + l.ticket
-	page := `<!doctype html><meta charset="utf-8"><meta name="referrer" content="no-referrer"><meta http-equiv="refresh" content="0;url=` + html.EscapeString(dst) + `"><title>TangBot</title>`
-	if err := atomicPrivateWrite(l.path, []byte(page)); err != nil {
-		l.close()
-		return nil, err
+	l := &browserLaunch{host: host, ticket: rand.Text(), deadline: time.Now().Add(3 * time.Minute)}
+	dst := "http://" + host + "/?login#launch=" + l.ticket
+	log.Print("  若未自动打开，请复制下方整行链接到本机浏览器。3 分钟内有效，限登录一次，请勿分享。")
+	fmt.Println(dst)
+	if !noOpen {
+		go openBrowser(dst)
 	}
 	time.AfterFunc(time.Until(l.deadline), l.close)
 	return l, nil
@@ -54,16 +39,7 @@ func newBrowserLaunch(host string) (*browserLaunch, error) {
 func (l *browserLaunch) close() {
 	l.mu.Lock()
 	defer l.mu.Unlock()
-	l.clear()
-}
-
-func (l *browserLaunch) clear() {
-	if l.ticket == "" {
-		return
-	}
 	l.ticket = ""
-	_ = os.Remove(l.path)
-	_ = os.Remove(filepath.Dir(l.path))
 }
 
 func (l *browserLaunch) consume(ticket string) bool {
@@ -72,7 +48,7 @@ func (l *browserLaunch) consume(ticket string) bool {
 	if l.ticket == "" || !time.Now().Before(l.deadline) || subtle.ConstantTimeCompare([]byte(ticket), []byte(l.ticket)) != 1 {
 		return false
 	}
-	l.clear()
+	l.ticket = ""
 	return true
 }
 
@@ -86,14 +62,6 @@ func (s *Server) handleLaunch(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	s.writeJSON(w, http.StatusOK, map[string]string{"token": s.Token()})
-}
-
-func (l *browserLaunch) fileURL() string {
-	path := filepath.ToSlash(l.path)
-	if !strings.HasPrefix(path, "/") {
-		path = "/" + path
-	}
-	return (&url.URL{Scheme: "file", Path: path}).String()
 }
 
 func browserCommand(target string) *exec.Cmd {
@@ -110,6 +78,6 @@ func browserCommand(target string) *exec.Cmd {
 func openBrowser(target string) {
 	time.Sleep(400 * time.Millisecond)
 	if err := browserCommand(target).Run(); err != nil {
-		log.Printf("  打不开浏览器。请在终端用 -no-open 启动以获取登录链接")
+		log.Print("  未能打开默认浏览器，请使用上方完整链接。")
 	}
 }

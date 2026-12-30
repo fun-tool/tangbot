@@ -138,19 +138,11 @@ func main() {
 	}
 
 	log.Printf("  环境      凌烟阁决 %s · chainId %d", Mainnet.Label, mainnetChainID)
-	if noOpen {
-		log.Printf("  以下登录链接仅供本机使用，请勿分享")
-		fmt.Println("http://" + ln.Addr().String() + "/#t=" + srv.Token())
-	} else {
-		launch, err := newBrowserLaunch(ln.Addr().String())
-		if err != nil {
-			log.Fatal("创建本机登录页失败，请在可信终端用 -no-open 启动")
-		}
-		defer launch.close()
-		srv.launch = launch
-		log.Printf("  自动打开 http://%s/（登录链接一分钟内有效。手动打开请使用 -no-open）", ln.Addr())
-		go openBrowser(launch.fileURL())
+	srv.launch, err = newBrowserLaunch(ln.Addr().String())
+	if err != nil {
+		log.Fatal(err)
 	}
+	defer srv.launch.close()
 
 	srv.startContract = *contract
 	if srv.startContract == "" {
